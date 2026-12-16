@@ -2600,7 +2600,7 @@ fn complete(
     if let Some((old, subresources, bytes)) = copy {
         add(CARD_COPIES, subresources.len() as u64);
         add(CARD_BYTES, bytes);
-        ops.push(Op::Copy { from: source_of(&old), into: hosted.clone(), subresources });
+        ops.push(Op::Copy { from: source_of(old), into: hosted.clone(), subresources });
     }
     show(handle, r, c.first, shape.clone(), hosted.clone(), ops);
     let hashes = kept_check().then(|| Arc::new(hashes));
