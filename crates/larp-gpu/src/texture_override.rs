@@ -101,7 +101,7 @@ fn watch() {
                         continue;
                     }
                     since_look = Duration::ZERO;
-                    crate::mips::prune_backups();
+                    // TEST: no prune (the build before the VRAM fix)
                     let ids: Vec<(u32, u32)> = live()
                         .as_ref()
                         .map(|m| m.keys().copied().collect())
