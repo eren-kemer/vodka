@@ -42,6 +42,8 @@ pub mod heapfeed;
 mod passes;
 pub mod pager;
 pub mod pieces;
+/// Test build only: paints textures by itself for benchmarks.
+pub mod bench_paint;
 /// Streamed mip levels on the card, under handles (in the title's memory's place).
 pub mod mips;
 /// Live texture overrides for native mods (exported by the exe as `larp_texture_*`).
