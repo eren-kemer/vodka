@@ -137,6 +137,7 @@ pub fn run(
     // Host device creation (including upscaler setup) can map driver caches
     // before the title has a chance to reserve its 32-bit graphics heap.
     larp_hle::modules::xmem::reserve_low4g_cushion();
+    larp_gpu::bench_paint::start(); // test build only: after the low 4 GiB is held
     // Issue #121 / #96: prevent Windows display sleep and screensavers while playing
     // (especially on gamepad / cutscenes where no mouse/keyboard events arrive).
     struct SleepInhibitGuard;
