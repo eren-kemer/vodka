@@ -4,6 +4,9 @@
 //! holds a count: from then on, every 2 s, textures of 128 to 512 texels on
 //! the card that no override paints yet get one (a plain magenta image)
 //! through the same calls a mod makes, until that many ids are painted.
+//! With `LARP_TEXTURE_BENCH_CLEAR=<seconds>` (or `JAXE_...`), every override
+//! is cleared that long after the first paint, as a mod's clear would, and
+//! the counts are logged (a check that clear gives the title's texels back).
 
 use std::time::Duration;
 
@@ -20,14 +23,45 @@ pub fn start() {
     else {
         return;
     };
+    let clear_after = ["LARP_TEXTURE_BENCH_CLEAR", "JAXE_TEXTURE_BENCH_CLEAR"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(Duration::from_secs);
     tracing::info!("texture bench: painting up to {most} textures ({MIN}-{MAX} texels)");
     let _ = std::thread::Builder::new()
         .name("texture-bench".into())
         .spawn(move || {
             let rgba = [255u8, 0, 255, 255].repeat(16);
             let mut painted = 0usize;
-            while painted < most {
+            let mut all: Vec<(u32, u32)> = Vec::new();
+            let mut first: Option<std::time::Instant> = None;
+            loop {
                 std::thread::sleep(EVERY);
+                if let (Some(after), Some(t)) = (clear_after, first) {
+                    if t.elapsed() >= after {
+                        let on_card = crate::texture_override::texture_list(0, u32::MAX)
+                            .iter()
+                            .filter(|l| l.overridden)
+                            .count();
+                        let had = crate::texture_override::texture_clear(&all);
+                        let left = crate::texture_override::texture_list(0, u32::MAX)
+                            .iter()
+                            .filter(|l| l.overridden)
+                            .count();
+                        tracing::info!(
+                            "texture bench: cleared {had} of {} overrides ({on_card} painted on the card before, {left} after)",
+                            all.len()
+                        );
+                        return;
+                    }
+                }
+                if painted >= most {
+                    if clear_after.is_none() {
+                        return;
+                    }
+                    continue;
+                }
                 let ids: Vec<(u32, u32)> = crate::texture_override::texture_list(MIN, MAX)
                     .into_iter()
                     .filter(|l| !l.overridden)
@@ -38,7 +72,9 @@ pub fn start() {
                     continue;
                 }
                 crate::texture_override::texture_override(&ids, &rgba, 4, 4);
+                first.get_or_insert_with(std::time::Instant::now);
                 painted += ids.len();
+                all.extend_from_slice(&ids);
                 tracing::info!("texture bench: {painted} of {most} painted");
             }
         });
