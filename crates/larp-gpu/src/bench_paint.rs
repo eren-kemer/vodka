@@ -7,6 +7,9 @@
 //! With `LARP_TEXTURE_BENCH_CLEAR=<seconds>` (or `JAXE_...`), every override
 //! is cleared that long after the first paint, as a mod's clear would, and
 //! the counts are logged (a check that clear gives the title's texels back).
+//! With `LARP_TEXTURE_BENCH_DISTINCT=1` (or `JAXE_...`), every texture gets
+//! its own 1024x512 picture (one override call each) instead of one shared
+//! 4x4 image, to measure what many different pictures cost in RAM.
 
 use std::time::Duration;
 
@@ -28,7 +31,12 @@ pub fn start() {
         .find_map(|k| std::env::var(k).ok())
         .and_then(|v| v.trim().parse::<u64>().ok())
         .map(Duration::from_secs);
-    tracing::info!("texture bench: painting up to {most} textures ({MIN}-{MAX} texels)");
+    let distinct = ["LARP_TEXTURE_BENCH_DISTINCT", "JAXE_TEXTURE_BENCH_DISTINCT"]
+        .iter()
+        .any(|k| std::env::var(k).is_ok_and(|v| v.trim() == "1"));
+    tracing::info!(
+        "texture bench: painting up to {most} textures ({MIN}-{MAX} texels), distinct pictures: {distinct}"
+    );
     let _ = std::thread::Builder::new()
         .name("texture-bench".into())
         .spawn(move || {
@@ -71,7 +79,15 @@ pub fn start() {
                 if ids.is_empty() {
                     continue;
                 }
-                crate::texture_override::texture_override(&ids, &rgba, 4, 4);
+                if distinct {
+                    for (n, id) in ids.iter().enumerate() {
+                        let shade = ((painted + n) % 256) as u8;
+                        let picture = [shade, 255 - shade, 128, 255].repeat(1024 * 512);
+                        crate::texture_override::texture_override(&[*id], &picture, 1024, 512);
+                    }
+                } else {
+                    crate::texture_override::texture_override(&ids, &rgba, 4, 4);
+                }
                 first.get_or_insert_with(std::time::Instant::now);
                 painted += ids.len();
                 all.extend_from_slice(&ids);
